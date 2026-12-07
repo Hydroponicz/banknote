@@ -1,0 +1,26 @@
+# Godot
+.godot/
+.import/
+export.cfg
+export_credentials.cfg
+*.translation
+
+# .NET / Mono
+.mono/
+bin/
+obj/
+*.user
+*.suo
+.vs/
+.vscode/
+.idea/
+mono_crash.*.json
+
+# Builds
+builds/
+*.pck
+*.exe
+
+# OS
+.DS_Store
+Thumbs.db
