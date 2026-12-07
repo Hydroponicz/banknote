@@ -71,6 +71,10 @@ public partial class Precipitation : Node3D
             BillboardMode = billboardFixedY ? BaseMaterial3D.BillboardModeEnum.FixedY : BaseMaterial3D.BillboardModeEnum.Particles,
             BillboardKeepScale = true,
             CullMode = BaseMaterial3D.CullModeEnum.Disabled,
+            // Drops right in front of the lens would render as giant streaks; fade them out up close.
+            DistanceFadeMode = BaseMaterial3D.DistanceFadeModeEnum.PixelAlpha,
+            DistanceFadeMinDistance = 0.6f,
+            DistanceFadeMaxDistance = 3.5f,
         };
         var p = new GpuParticles3D
         {

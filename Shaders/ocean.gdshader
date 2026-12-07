@@ -1,8 +1,12 @@
 // Stylized low-poly ocean.
 // Displacement is a sum of Gerstner waves whose parameters are pushed every frame by Ocean.cs.
 // Ocean.cs evaluates the exact same function on the CPU for buoyancy, so what you see is what floats.
+//
+// Geometry: nested square rings ("clipmap" levels). Every level has the same number of cells, each level's cells
+// are twice as big, and every level snaps to its own lattice, so vertices never slide across the waves.
+// Near a level's outer edge its odd vertices morph onto the next level's coarser lattice so the seams match.
 shader_type spatial;
-render_mode cull_disabled, depth_draw_opaque, diffuse_burley, specular_schlick_ggx;
+render_mode world_vertex_coords, cull_disabled, depth_draw_opaque, diffuse_burley, specular_schlick_ggx;
 
 const int MAX_WAVES = 12;
 const int WAVE_STRIDE = 8;
@@ -30,7 +34,14 @@ uniform float rain_amount : hint_range(0.0, 1.0) = 0.0;
 uniform float daylight : hint_range(0.0, 1.0) = 1.0;
 uniform bool flat_shading = true;
 
+// Per ring level, set by Ocean.cs (one material per level; instance uniforms crashed some Vulkan drivers).
+uniform float level_cell = 1.0;
+uniform float level_half = 60.0;
+uniform vec4 inner_rect = vec4(0.0); // xmin, zmin, xmax, zmax covered by the finer level
+uniform int debug_level = 0;
+
 varying vec3 world_pos;
+varying vec2 grid_xz;
 varying float v_jacobian;
 varying float v_height;
 
@@ -49,9 +60,18 @@ float vnoise(vec2 p) {
 }
 
 void vertex() {
-	vec3 wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
-	vec2 p = wp.xz;
-	float dist = length(CAMERA_POSITION_WORLD.xz - p);
+	vec3 wp = VERTEX; // world space (world_vertex_coords)
+
+	// Morph towards the next (2x coarser) lattice near this level's outer edge. Distance is measured from the
+	// camera, which moves smoothly, so the morph never pops. morph reaches 1 before the edge.
+	vec2 rel = abs(wp.xz - CAMERA_POSITION_WORLD.xz);
+	float edge = max(rel.x, rel.y) / level_half;
+	float morph = clamp((edge - 0.7) / 0.2, 0.0, 1.0);
+	vec2 odd = step(vec2(level_cell), mod(wp.xz + 0.5 * level_cell, 2.0 * level_cell)) * level_cell;
+	vec2 p = wp.xz - odd * morph;
+	grid_xz = p;
+	// Effective triangle size here; waves too short for it are dropped so nothing aliases.
+	float spacing = level_cell * (1.0 + morph);
 
 	vec3 disp = vec3(0.0);
 	float nx = 0.0;
@@ -68,9 +88,10 @@ void vertex() {
 		float a = wave_data[b + 3];
 		float q = wave_data[b + 4];
 		float ph = wave_data[b + 5];
-		// Fade short waves out with distance so the coarse far grid does not alias.
+		// Drop waves the local grid is too coarse to draw (needs ~5+ vertices per wavelength).
+		// Aliased waves are what made the distant sea jump whenever the grid re-snapped to the camera.
 		float wl = 6.2831853 / k;
-		a *= 1.0 - smoothstep(wl * 6.0, wl * 16.0, dist);
+		a *= 1.0 - smoothstep(wl / 6.0, wl / 3.5, spacing);
 		float f = k * dot(d, p) - ph;
 		float c = cos(f);
 		float s = sin(f);
@@ -83,8 +104,9 @@ void vertex() {
 		ny -= q * wa * s;
 		jac -= q * wa * s;
 	}
-	VERTEX += disp;
-	world_pos = wp + disp;
+	vec3 base = vec3(p.x, wp.y, p.y);
+	VERTEX = base + disp;
+	world_pos = base + disp;
 	v_jacobian = jac;
 	v_height = disp.y;
 	NORMAL = normalize(vec3(nx, ny, nz));
@@ -123,6 +145,11 @@ bool inside_hull(vec3 wp) {
 }
 
 void fragment() {
+	// The finer level already draws this area.
+	if (inner_rect.z > inner_rect.x && grid_xz.x > inner_rect.x && grid_xz.x < inner_rect.z
+			&& grid_xz.y > inner_rect.y && grid_xz.y < inner_rect.w) {
+		discard;
+	}
 	if (inside_hull(world_pos)) {
 		discard;
 	}
@@ -169,6 +196,11 @@ void fragment() {
 		col = mix(deep_color, shallow_color, 0.6) * 0.8;
 	}
 
+	if (debug_level > 0) {
+		float hue = float(debug_level - 1) / 7.0;
+		vec3 tint = clamp(abs(fract(hue + vec3(0.0, 0.667, 0.333)) * 6.0 - 3.0) - 1.0, 0.0, 1.0);
+		col = mix(col, tint, 0.45);
+	}
 	ALBEDO = col * mix(0.35, 1.0, daylight);
 	ROUGHNESS = mix(roughness_value, 0.55, max(foam, rain_amount * 0.6));
 	SPECULAR = 0.5;

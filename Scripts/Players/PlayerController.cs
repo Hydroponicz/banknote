@@ -40,6 +40,10 @@ public partial class PlayerController : CharacterBody3D
     public Interactable FocusedInteractable { get; private set; }
     public bool CameraUnderwater { get; private set; }
 
+    /// <summary>Remembered between helm sessions: steer from first person or the third-person ship camera.</summary>
+    public static bool ThirdPersonHelm = true;
+    public bool HelmCameraActive => AtHelm && ThirdPersonHelm && _helmCam != null;
+
     public float SpeedMultiplier = 1f;
     public float JumpMultiplier = 1f;
 
@@ -52,6 +56,7 @@ public partial class PlayerController : CharacterBody3D
     Transform3D _carrierPrev;
     Vector3 _spawnPoint;
     bool _teleported;
+    HelmCamera _helmCam;
 
     public Camera3D Camera => _camera;
 
@@ -94,10 +99,20 @@ public partial class PlayerController : CharacterBody3D
         if (InputBlocked) return;
         if (e is InputEventMouseMotion mm && Input.MouseMode == Input.MouseModeEnum.Captured)
             Look(-mm.Relative.X * MouseSensitivity, -mm.Relative.Y * MouseSensitivity * (InvertY ? -1f : 1f));
+        if (HelmCameraActive && e is InputEventMouseButton { Pressed: true } mb)
+        {
+            if (mb.ButtonIndex == MouseButton.WheelUp) _helmCam.Zoom(0.9f);
+            if (mb.ButtonIndex == MouseButton.WheelDown) _helmCam.Zoom(1.1f);
+        }
     }
 
     void Look(float yaw, float pitch)
     {
+        if (HelmCameraActive)
+        {
+            _helmCam.AddLook(yaw, pitch);
+            return;
+        }
         RotateY(yaw);
         _pitch = Mathf.Clamp(_pitch + pitch, Mathf.DegToRad(-88f), Mathf.DegToRad(88f));
         _head.Rotation = new Vector3(_pitch, 0f, 0f);
@@ -245,6 +260,8 @@ public partial class PlayerController : CharacterBody3D
         // Face the bow.
         var fwd = -helm.Ship.GlobalTransform.Basis.Z;
         Rotation = new Vector3(0f, Mathf.Atan2(-fwd.X, -fwd.Z), 0f);
+        _helmCam?.Snap();
+        UpdateHelmCamera();
     }
 
     public void LeaveHelm()
@@ -252,6 +269,30 @@ public partial class PlayerController : CharacterBody3D
         if (CurrentHelm != null) CurrentHelm.Operator = null;
         CurrentHelm = null;
         if (State == MoveState.AtHelm) State = MoveState.Walking;
+        UpdateHelmCamera();
+    }
+
+    public void SetThirdPersonHelm(bool on)
+    {
+        ThirdPersonHelm = on;
+        if (on) _helmCam?.Snap();
+        UpdateHelmCamera();
+    }
+
+    /// <summary>Switch between the first-person camera and the third-person ship camera.</summary>
+    void UpdateHelmCamera()
+    {
+        bool want = AtHelm && ThirdPersonHelm && CurrentHelm?.Ship != null;
+        if (want)
+        {
+            EnsureHelmCam();
+            _helmCam.Ship = CurrentHelm.Ship;
+            _helmCam.Current = true;
+        }
+        else
+        {
+            if (_helmCam != null && _helmCam.Current) _camera.Current = true;
+        }
     }
 
     void SnapToHelm()
@@ -273,6 +314,12 @@ public partial class PlayerController : CharacterBody3D
         ship.SetHelmInput(throttle, rudder);
         if (Input.IsActionJustPressed("autopilot")) ship.SetAutopilot(!ship.Autopilot);
         if (Input.IsActionJustPressed("throttle_stop")) ship.AllStop();
+        if (Input.IsActionJustPressed("camera_toggle")) SetThirdPersonHelm(!ThirdPersonHelm);
+        if (HelmCameraActive)
+        {
+            if (Input.IsActionPressed("camera_zoom_in")) _helmCam.Zoom(1f - dt * 1.2f);
+            if (Input.IsActionPressed("camera_zoom_out")) _helmCam.Zoom(1f + dt * 1.2f);
+        }
         if (Input.IsActionJustPressed("leave") || Input.IsActionJustPressed("jump")) LeaveHelm();
     }
 
@@ -321,6 +368,13 @@ public partial class PlayerController : CharacterBody3D
 
     public void Respawn() => TeleportTo(_spawnPoint);
 
+    void EnsureHelmCam()
+    {
+        if (_helmCam != null) return;
+        _helmCam = new HelmCamera { Name = "HelmCamera", Far = _camera.Far, Fov = 70f, TopLevel = true };
+        AddChild(_helmCam);
+    }
+
     void RegisterDebug()
     {
         DebugMenu.Register(this, "Player", p =>
@@ -334,6 +388,17 @@ public partial class PlayerController : CharacterBody3D
             p.Float("Mouse sensitivity", () => MouseSensitivity * 1000f, v => MouseSensitivity = v / 1000f, 0.2f, 10f, 0.1f, "0.0");
             p.Float("Stick sensitivity", () => StickSensitivity, v => StickSensitivity = v, 0.5f, 10f, 0.1f, "0.0");
             p.Toggle("Invert Y", () => InvertY, v => InvertY = v);
+        });
+
+        DebugMenu.Register(this, "Player/Helm camera", p =>
+        {
+            p.Choice("View at the helm", new[] { "First person", "Third person" }, () => ThirdPersonHelm ? 1 : 0,
+                i => SetThirdPersonHelm(i == 1), description: "Also toggled at the helm with V / R3.");
+            p.Float("Distance", () => _helmCam?.Distance ?? 28f, v => { EnsureHelmCam(); _helmCam.Distance = v; }, 12f, 80f, 1f, "0", " m");
+            p.Toggle("Auto-recenter behind stern", () => _helmCam?.AutoRecenter ?? true, v => { EnsureHelmCam(); _helmCam.AutoRecenter = v; },
+                "Camera drifts back behind the ship while under way if you stop looking around.");
+            p.Float("Recenter delay", () => _helmCam?.RecenterDelay ?? 2.5f, v => { EnsureHelmCam(); _helmCam.RecenterDelay = v; }, 0.5f, 10f, 0.5f, "0.0", " s");
+            p.Float("Field of view", () => _helmCam?.Fov ?? 70f, v => { EnsureHelmCam(); _helmCam.Fov = v; }, 40f, 100f, 1f, "0", "°");
         });
 
         DebugMenu.Register(this, "Player/Teleport", p =>

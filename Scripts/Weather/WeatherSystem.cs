@@ -153,7 +153,7 @@ public partial class WeatherSystem : Node
         // Sun path: rises in the east (+X), peaks to the south (+Z) at ~47 degrees, sets in the west.
         float theta = (TimeOfDay - 6f) / 24f * Mathf.Tau;
         SunDirection = new Vector3(Mathf.Cos(theta), Mathf.Sin(theta) * 0.75f, Mathf.Sin(theta) * 0.45f + 0.2f).Normalized();
-        Daylight = Mathf.SmoothStep(-0.12f, 0.18f, SunDirection.Y);
+        Daylight = Mathf.SmoothStep(-0.2f, 0.16f, SunDirection.Y); // long subarctic twilight
         float golden = 1f - Mathf.SmoothStep(0.05f, 0.4f, SunDirection.Y);
 
         float cloud = Current.Cloudiness;
@@ -163,8 +163,9 @@ public partial class WeatherSystem : Node
         var clearHorizon = new Color(0.62f, 0.72f, 0.82f);
         var stormTop = new Color(0.2f, 0.23f, 0.27f);
         var stormHorizon = new Color(0.42f, 0.46f, 0.5f);
-        var nightTop = new Color(0.01f, 0.015f, 0.035f);
-        var nightHorizon = new Color(0.04f, 0.06f, 0.1f);
+        // Night stays readable (moonlit) so night trips are playable, not a black screen.
+        var nightTop = new Color(0.025f, 0.04f, 0.085f);
+        var nightHorizon = new Color(0.09f, 0.12f, 0.18f);
         var duskHorizon = new Color(0.95f, 0.55f, 0.35f);
 
         var top = clearTop.Lerp(stormTop, gloom);
@@ -188,7 +189,7 @@ public partial class WeatherSystem : Node
             _env.FogLightColor = horizon.Lerp(new Color(0.7f, 0.74f, 0.78f) * Mathf.Max(Daylight, 0.08f), 0.35f);
             _env.FogDensity = 0.00035f + Current.Fog * Current.Fog * 0.02f + Current.Precipitation * 0.0025f;
             _env.FogSkyAffect = Mathf.Lerp(0.15f, 1f, Mathf.Max(Current.Fog, gloom * 0.6f));
-            _env.AmbientLightEnergy = Mathf.Lerp(0.25f, 1f, Daylight) * Mathf.Lerp(1f, 0.75f, gloom);
+            _env.AmbientLightEnergy = Mathf.Lerp(0.45f, 1f, Daylight) * Mathf.Lerp(1f, 0.75f, gloom);
         }
 
         if (_sun != null)
@@ -203,7 +204,7 @@ public partial class WeatherSystem : Node
 
         var moonDir = new Vector3(-SunDirection.X, Mathf.Max(-SunDirection.Y, 0.25f), -SunDirection.Z * 0.5f).Normalized();
         _moon.Basis = Basis.LookingAt(-moonDir, Vector3.Up);
-        _moon.LightEnergy = (1f - Daylight) * 0.18f * (1f - cloud * 0.7f);
+        _moon.LightEnergy = (1f - Daylight) * 0.32f * (1f - cloud * 0.6f);
         _moon.Visible = _moon.LightEnergy > 0.005f;
 
         Ocean.Instance?.SetLook(horizon, SunDirection, Current.Precipitation, Mathf.Max(Daylight, 0.15f));
@@ -281,7 +282,8 @@ public partial class WeatherSystem : Node
             p.Float("Day length", () => DayLengthMinutes, v => DayLengthMinutes = v, 1f, 240f, 1f, "0", " min");
             p.Action("Dawn (05:30)", () => TimeOfDay = 5.5f);
             p.Action("Noon", () => TimeOfDay = 12f);
-            p.Action("Sunset (18:30)", () => TimeOfDay = 18.5f);
+            p.Action("Golden hour (17:15)", () => TimeOfDay = 17.25f);
+            p.Action("Dusk (18:15)", () => TimeOfDay = 18.25f);
             p.Action("Midnight", () => TimeOfDay = 0f);
         });
 

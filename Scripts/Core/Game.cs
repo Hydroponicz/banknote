@@ -90,7 +90,7 @@ public partial class Game : Node
             {
                 "interact" => "E", "jump" => "Space", "sprint" => "Shift", "leave" => "Q",
                 "throttle_up" => "W", "throttle_down" => "S", "rudder" => "A/D", "autopilot" => "T",
-                "throttle_stop" => "X", "debug_menu" => "F1", "move" => "WASD",
+                "throttle_stop" => "X", "debug_menu" => "F1", "move" => "WASD", "camera_toggle" => "V", "zoom" => "Wheel",
                 _ => action,
             };
         }
@@ -100,7 +100,7 @@ public partial class Game : Node
             {
                 "interact" => "Square", "jump" => "Cross", "sprint" => "L3", "leave" => "Circle",
                 "throttle_up" => "R2", "throttle_down" => "L2", "rudder" => "L-Stick", "autopilot" => "Triangle",
-                "throttle_stop" => "R1", "debug_menu" => "Create", "move" => "L-Stick",
+                "throttle_stop" => "R1", "debug_menu" => "Create", "move" => "L-Stick", "camera_toggle" => "R3", "zoom" => "D-Pad",
                 _ => action,
             };
         }
@@ -108,7 +108,7 @@ public partial class Game : Node
         {
             "interact" => "X", "jump" => "A", "sprint" => "LS", "leave" => "B",
             "throttle_up" => "RT", "throttle_down" => "LT", "rudder" => "L-Stick", "autopilot" => "Y",
-            "throttle_stop" => "RB", "debug_menu" => "View", "move" => "L-Stick",
+            "throttle_stop" => "RB", "debug_menu" => "View", "move" => "L-Stick", "camera_toggle" => "RS", "zoom" => "D-Pad",
             _ => action,
         };
     }

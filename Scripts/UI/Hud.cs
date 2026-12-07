@@ -116,7 +116,9 @@ public partial class Hud : CanvasLayer
                 $"{ap}{(ship.Moored ? "   ·  MOORED (throttle to cast off)" : "")}";
             _helmHints.Text =
                 $"{Game.Glyph("throttle_up")}/{Game.Glyph("throttle_down")} throttle   {Game.Glyph("rudder")} rudder   " +
-                $"{Game.Glyph("autopilot")} autopilot   {Game.Glyph("throttle_stop")} all stop   {Game.Glyph("leave")} leave helm";
+                $"{Game.Glyph("autopilot")} autopilot   {Game.Glyph("throttle_stop")} all stop\n" +
+                $"{Game.Glyph("camera_toggle")} {(player.HelmCameraActive ? "first person" : "ship camera")}" +
+                $"{(player.HelmCameraActive ? $"   {Game.Glyph("zoom")} zoom" : "")}   {Game.Glyph("leave")} leave helm";
         }
 
         // Conditions readout

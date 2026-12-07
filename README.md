@@ -25,6 +25,8 @@ Stylized low-poly 3D, first person. Built with **Godot 4.7.2 (.NET / C#)**, targ
 | Rudder (at helm) | A / D | L-stick | L-stick |
 | Autopilot (heading hold) | T | Triangle | Y |
 | All stop | X | R1 | RB |
+| Ship camera / first person (at helm) | V | R3 | RS |
+| Ship camera zoom (at helm) | Mouse wheel | D-pad up / down | D-pad up / down |
 | Release mouse | Esc | | |
 | **Debug trainer** | **F1** | **Create** | **View** |
 | Watch overlay / noclip | F2 / F3 | | |
@@ -45,6 +47,7 @@ Scenarios can be launched straight from the command line (handy for screenshots 
 godot --path . -- --weather=6 --time=13 --view=helm --throttle=0.8 --chase --capture=shot.png --capture-delay=20
 ```
 
+`--view=helm3` starts at the helm in the third-person ship camera; `--view=helm1` starts in first person.
 See `Scripts/Core/DevCommands.cs` for every option.
 
 ## Project layout
@@ -56,7 +59,7 @@ Scripts/DebugTools Trainer menu (autoload) and its item types
 Scripts/Water      Gerstner ocean (CPU + GPU), reusable buoyancy
 Scripts/Weather    Weather state/presets, sky/fog/lights/lightning, rain & snow
 Scripts/Ships      Ship physics/handling, procedural placeholder crabber, helm, ladder
-Scripts/Players    First-person controller, chase camera
+Scripts/Players    First-person controller, third-person helm camera, chase camera
 Scripts/World      Placeholder port town, coastline and islands
 Scripts/Audio      Procedural placeholder ambience and engine sound
 Shaders/           ocean.gdshader

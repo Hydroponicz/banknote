@@ -9,7 +9,7 @@ namespace Banknote.Core;
 /// <summary>
 /// Command-line hooks for automated testing and screenshots. Pass after a "--" separator, e.g.
 ///   Godot --path . -- --weather=6 --time=13 --view=helm --throttle=0.8 --capture=shot.png --capture-delay=8
-/// Recognised: --weather=&lt;preset index&gt;  --time=&lt;hours&gt;  --view=helm|deck|overboard|bow  --chase  --menu[=Page/Sub]
+/// Recognised: --weather=&lt;preset index&gt;  --time=&lt;hours&gt;  --view=helm|helm3|deck|overboard|bow  --chase  --menu[=Page/Sub]  --freeze-waves  --snap-shift=N  --no-precip  --hide-ui
 ///             --cam=x,y,z,yawDeg,pitchDeg  --throttle=&lt;-1..1&gt;  --capture=&lt;png path&gt;  --capture-delay=&lt;s&gt;  --quit-after=&lt;s&gt;
 /// </summary>
 public partial class DevCommands : Node
@@ -53,6 +53,12 @@ public partial class DevCommands : Node
                     weather.Dynamic = false;
                     weather.ApplyPreset(int.Parse(val), instant: true);
                     break;
+                case "no-precip" when weather != null:
+                    weather.Target.Precipitation = 0f;
+                    weather.Current.Precipitation = 0f;
+                    weather.Target.Storm = 0f; // no random lightning flashes either
+                    weather.Current.Storm = 0f;
+                    break;
                 case "time" when weather != null:
                     weather.TimeOfDay = F(val);
                     weather.FreezeTime = true;
@@ -66,7 +72,10 @@ public partial class DevCommands : Node
                     switch (val)
                     {
                         case "helm":
+                        case "helm1":
+                        case "helm3":
                             player.TeleportTo(ship.ToGlobal(ship.Parts.HelmStand.Origin));
+                            PlayerController.ThirdPersonHelm = val == "helm3";
                             player.EnterHelm(ship.Parts.Helm);
                             break;
                         case "deck":
@@ -93,6 +102,14 @@ public partial class DevCommands : Node
                             foreach (var it in page.Items)
                                 if (it is Banknote.DebugTools.PageItem pi && pi.Label == part) { Banknote.DebugTools.DebugMenu.Instance.Open(pi.Target); page = pi.Target; break; }
                     }
+                    break;
+                case "freeze-waves" when Banknote.Water.Ocean.Instance != null:
+                    Banknote.Water.Ocean.Instance.FreezeWaves = true;
+                    break;
+                case "hide-ui":
+                    DebugTools.DebugMenu.OverlayVisible = false;
+                    foreach (var n in GetTree().CurrentScene.GetChildren())
+                        if (n is CanvasLayer cl) cl.Visible = false;
                     break;
                 case "chase" when ship != null:
                     Banknote.Players.ChaseCamera.Toggle(ship, true);

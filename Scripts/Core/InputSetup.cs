@@ -37,6 +37,9 @@ public static class InputSetup
         Add("rudder_right", 0.15f, Key(Godot.Key.D), Axis(JoyAxis.LeftX, 1));
         Add("autopilot", 0.5f, Key(Godot.Key.T), Btn(JoyButton.Y));
         Add("throttle_stop", 0.5f, Key(Godot.Key.X), Btn(JoyButton.RightShoulder));
+        Add("camera_toggle", 0.5f, Key(Godot.Key.V), Btn(JoyButton.RightStick));
+        Add("camera_zoom_in", 0.5f, Btn(JoyButton.DpadUp));
+        Add("camera_zoom_out", 0.5f, Btn(JoyButton.DpadDown));
 
         // System
         Add("toggle_mouse", 0.5f, Key(Godot.Key.Escape));
